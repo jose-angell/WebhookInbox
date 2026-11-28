@@ -35,4 +35,6 @@ app.UseExceptionHandler();
 
 app.UseHttpsRedirection();
 
+app.MapInboxEndpoints();
+
 app.Run();
