@@ -1,6 +1,106 @@
 @WebhookInbox_HostAddress = http://localhost:5288
 
-GET {{WebhookInbox_HostAddress}}/weatherforecast/
+### ---------------------------------------------------------------
+### POST /webhooks/{source}: receive a webhook (raw body)
+### ---------------------------------------------------------------
+
+### New event -> 202 Accepted + Location: /inbox/events/evt-1, status "Received"
+POST {{WebhookInbox_HostAddress}}/webhooks/github
+X-Event-Id: evt-1
+X-Event-Type: push
+Content-Type: application/json
+
+{"a":1}
+
+### Same request again (duplicate) -> 200 OK with the existing event, no new row
+POST {{WebhookInbox_HostAddress}}/webhooks/github
+X-Event-Id: evt-1
+X-Event-Type: push
+Content-Type: application/json
+
+{"a":1}
+
+### Missing X-Event-Id -> 400 ProblemDetails
+POST {{WebhookInbox_HostAddress}}/webhooks/github
+X-Event-Type: push
+Content-Type: application/json
+
+{"a":1}
+
+### Missing X-Event-Type -> 400 ProblemDetails
+POST {{WebhookInbox_HostAddress}}/webhooks/github
+X-Event-Id: evt-2
+Content-Type: application/json
+
+{"a":1}
+
+### source longer than 100 characters (101) -> 400 ProblemDetails
+POST {{WebhookInbox_HostAddress}}/webhooks/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+X-Event-Id: evt-3
+X-Event-Type: push
+Content-Type: application/json
+
+{"a":1}
+
+### X-Event-Id longer than 200 characters (201) -> 400 ProblemDetails
+POST {{WebhookInbox_HostAddress}}/webhooks/github
+X-Event-Id: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+X-Event-Type: push
+Content-Type: application/json
+
+{"a":1}
+
+### ---------------------------------------------------------------
+### GET /inbox/events/{eventId}: get one event
+### ---------------------------------------------------------------
+
+### Existing event -> 200 with the DTO
+GET {{WebhookInbox_HostAddress}}/inbox/events/evt-1
 Accept: application/json
+
+### Unknown event -> 404 ProblemDetails
+GET {{WebhookInbox_HostAddress}}/inbox/events/no-existe
+Accept: application/json
+
+### ---------------------------------------------------------------
+### GET /inbox/events: paged list, optional status filter
+### ---------------------------------------------------------------
+
+### Default paging (page 1, pageSize 20) -> 200
+GET {{WebhookInbox_HostAddress}}/inbox/events
+Accept: application/json
+
+### Filter by status (case-insensitive) -> 200, only Received events
+GET {{WebhookInbox_HostAddress}}/inbox/events?status=received&page=1&pageSize=20
+Accept: application/json
+
+### Unknown status -> 400 ProblemDetails
+GET {{WebhookInbox_HostAddress}}/inbox/events?status=foo
+Accept: application/json
+
+### Numeric status is rejected -> 400 ProblemDetails
+GET {{WebhookInbox_HostAddress}}/inbox/events?status=0
+Accept: application/json
+
+### pageSize out of range (max 100) -> 400 ProblemDetails
+GET {{WebhookInbox_HostAddress}}/inbox/events?pageSize=101
+Accept: application/json
+
+### pageSize out of range (min 1) -> 400 ProblemDetails
+GET {{WebhookInbox_HostAddress}}/inbox/events?pageSize=0
+Accept: application/json
+
+### ---------------------------------------------------------------
+### POST /inbox/events/{eventId}/process: process an event
+### ---------------------------------------------------------------
+
+### Received -> 200, status "Processed", attemptCount 1
+POST {{WebhookInbox_HostAddress}}/inbox/events/evt-1/process
+
+### Process again -> 409 ProblemDetails (state does not allow processing)
+POST {{WebhookInbox_HostAddress}}/inbox/events/evt-1/process
+
+### Unknown event -> 404 ProblemDetails
+POST {{WebhookInbox_HostAddress}}/inbox/events/no-existe/process
 
 ###

@@ -13,6 +13,7 @@ public sealed class InboxEventConfiguration : IEntityTypeConfiguration<InboxEven
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
 
+        // Max lengths are duplicated in Api/InboxEndpoints.cs; keep both in sync.
         builder.Property(e => e.EventId).IsRequired().HasMaxLength(200);
         builder.Property(e => e.Source).IsRequired().HasMaxLength(100);
         builder.Property(e => e.EventType).IsRequired().HasMaxLength(200);
