@@ -1,6 +1,6 @@
 using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Exceptions;
-using WebhookInbox.Domain.Repositories;
+using WebhookInbox.Application.Abstractions;
 
 namespace WebhookInbox.Domain.Services;
 

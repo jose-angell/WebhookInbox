@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using WebhookInbox.Api;
 using WebhookInbox.Application.Abstractions;
 using WebhookInbox.Application.Services;
-using WebhookInbox.Domain.Repositories;
 using WebhookInbox.Domain.Services;
 using WebhookInbox.Infrastructure;
 

@@ -3,7 +3,7 @@ using Npgsql;
 using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Enums;
 using WebhookInbox.Domain.Exceptions;
-using WebhookInbox.Domain.Repositories;
+using WebhookInbox.Application.Abstractions;
 
 namespace WebhookInbox.Infrastructure;
 
