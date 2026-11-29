@@ -1,6 +1,6 @@
 # SPEC 06 — Separación de capas y handler global de errores
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 02, SPEC 04, SPEC 05
 > **Fecha:** 2026-11-28
 > **Objetivo:** Sacar de `Domain/` todo lo relacionado con persistencia y casos de uso, y sustituir `DomainExceptionHandler` por un `GlobalExceptionHandler` único que traduzca cualquier excepción de la aplicación a ProblemDetails, sin cambiar el contrato HTTP de SPEC 05.
@@ -105,24 +105,24 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] `dotnet build WebhookInbox.slnx` compila sin errores ni warnings nuevos.
-- [ ] `dotnet test` pasa todos los tests.
-- [ ] No existen `WebhookInbox/Domain/Repositories/` ni `WebhookInbox/Domain/Services/`.
-- [ ] `WebhookInbox/Domain/Exceptions/` contiene solo `DomainException.cs` e `InvalidEventTransitionException.cs`.
-- [ ] Existe `WebhookInbox/Application/Abstractions/IInboxEventRepository.cs`.
-- [ ] Existen en `WebhookInbox/Application/Exceptions/`: `ApplicationLayerException.cs`, `DuplicateEventException.cs`, `ConcurrencyConflictException.cs`, `EventNotFoundException.cs`.
-- [ ] Ningún archivo de `WebhookInbox/Domain/` tiene `using` de `WebhookInbox.Application`, `WebhookInbox.Infrastructure`, `Microsoft.AspNetCore` ni `Microsoft.EntityFrameworkCore`.
-- [ ] Ningún archivo de `WebhookInbox/Application/` tiene `using` de `WebhookInbox.Infrastructure`, `Microsoft.AspNetCore` ni `Microsoft.EntityFrameworkCore`.
-- [ ] No existe ningún tipo llamado `InboxEventRegistrar` ni `DomainExceptionHandler`.
-- [ ] `InboxEndpoints.cs` no contiene `try` ni `catch`.
-- [ ] `InboxEventService.RegisterAsync` devuelve `RegisterResult`.
-- [ ] Un test verifica que un `EventId` duplicado devuelve `Created` false con el mismo `Id` y sin segundo `AddAsync`.
-- [ ] Un test verifica que una `DuplicateEventException` lanzada por `AddAsync` devuelve `Created` false.
-- [ ] `GlobalExceptionHandlerTests` cubre `404`, `409` (tres excepciones), `400` y `500`.
-- [ ] Un test verifica que en `500` el `detail` aparece en `Development` y no en `Production`.
-- [ ] No hay migración nueva en `Infrastructure/Migrations/`.
-- [ ] Con Postgres levantado, los ejemplos de `WebhookInbox.http` devuelven los mismos códigos que en SPEC 05: nuevo `202`, duplicado `200`, header ausente `400`, inexistente `404`, segundo `/process` `409`.
-- [ ] `CLAUDE.md` refleja la nueva ubicación de la interfaz, las excepciones y el handler.
+- [x] `dotnet build WebhookInbox.slnx` compila sin errores ni warnings nuevos.
+- [x] `dotnet test` pasa todos los tests.
+- [x] No existen `WebhookInbox/Domain/Repositories/` ni `WebhookInbox/Domain/Services/`.
+- [x] `WebhookInbox/Domain/Exceptions/` contiene solo `DomainException.cs` e `InvalidEventTransitionException.cs`.
+- [x] Existe `WebhookInbox/Application/Abstractions/IInboxEventRepository.cs`.
+- [x] Existen en `WebhookInbox/Application/Exceptions/`: `ApplicationLayerException.cs`, `DuplicateEventException.cs`, `ConcurrencyConflictException.cs`, `EventNotFoundException.cs`.
+- [x] Ningún archivo de `WebhookInbox/Domain/` tiene `using` de `WebhookInbox.Application`, `WebhookInbox.Infrastructure`, `Microsoft.AspNetCore` ni `Microsoft.EntityFrameworkCore`.
+- [x] Ningún archivo de `WebhookInbox/Application/` tiene `using` de `WebhookInbox.Infrastructure`, `Microsoft.AspNetCore` ni `Microsoft.EntityFrameworkCore`.
+- [x] No existe ningún tipo llamado `InboxEventRegistrar` ni `DomainExceptionHandler`.
+- [x] `InboxEndpoints.cs` no contiene `try` ni `catch`.
+- [x] `InboxEventService.RegisterAsync` devuelve `RegisterResult`.
+- [x] Un test verifica que un `EventId` duplicado devuelve `Created` false con el mismo `Id` y sin segundo `AddAsync`.
+- [x] Un test verifica que una `DuplicateEventException` lanzada por `AddAsync` devuelve `Created` false.
+- [x] `GlobalExceptionHandlerTests` cubre `404`, `409` (tres excepciones), `400` y `500`.
+- [x] Un test verifica que en `500` el `detail` aparece en `Development` y no en `Production`.
+- [x] No hay migración nueva en `Infrastructure/Migrations/`.
+- [x] Con Postgres levantado, los ejemplos de `WebhookInbox.http` devuelven los mismos códigos que en SPEC 05: nuevo `202`, duplicado `200`, header ausente `400`, inexistente `404`, segundo `/process` `409`.
+- [x] `CLAUDE.md` refleja la nueva ubicación de la interfaz, las excepciones y el handler.
 
 ## Decisiones
 
