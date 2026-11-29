@@ -20,7 +20,7 @@ builder.Services.AddScoped<IInboxEventProcessor, NoOpInboxEventProcessor>();
 builder.Services.AddScoped<InboxEventService>();
 
 builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 

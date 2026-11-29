@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Domain.Exceptions;
 
 namespace WebhookInbox.Api;
 
-public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
+public sealed class GlobalExceptionHandler(
+    IProblemDetailsService problemDetails,
+    IHostEnvironment environment,
+    ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -18,18 +20,28 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails
             EventNotFoundException => (StatusCodes.Status404NotFound, "Event not found"),
             InvalidEventTransitionException => (StatusCodes.Status409Conflict, "Invalid event transition"),
             ConcurrencyConflictException => (StatusCodes.Status409Conflict, "Concurrency conflict"),
+            DuplicateEventException => (StatusCodes.Status409Conflict, "Duplicate event"),
             ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
-            _ => (0, null)
+            _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred")
         };
 
-        if (status == 0)
+        string? detail;
+        if (status == StatusCodes.Status500InternalServerError)
         {
-            return false;
+            logger.LogError(exception, "Unhandled exception while processing {Method} {Path}",
+                httpContext.Request.Method, httpContext.Request.Path);
+            detail = environment.IsDevelopment() ? exception.Message : null;
+        }
+        else
+        {
+            logger.LogWarning("{ExceptionType} while processing {Method} {Path}: {Message}",
+                exception.GetType().Name, httpContext.Request.Method, httpContext.Request.Path, exception.Message);
+            detail = exception.Message;
         }
 
         httpContext.Response.StatusCode = status;
 
-        return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
             Exception = exception,
@@ -37,8 +49,10 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails
             {
                 Status = status,
                 Title = title,
-                Detail = exception.Message
+                Detail = detail
             }
         });
+
+        return true;
     }
 }
