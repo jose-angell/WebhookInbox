@@ -1,6 +1,6 @@
 # SPEC 05 — Endpoints HTTP del inbox
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 03, SPEC 04
 > **Fecha:** 2026-11-28
 > **Objetivo:** Exponer `InboxEventService` por HTTP con un endpoint de recepción de webhooks en cuerpo crudo y endpoints para consultar, listar y procesar eventos, con errores de dominio traducidos a ProblemDetails.
@@ -97,29 +97,29 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] `dotnet build WebhookInbox.slnx` compila sin errores ni warnings nuevos.
-- [ ] `dotnet test` sigue pasando todos los tests existentes.
-- [ ] Existen `WebhookInbox/Api/InboxEndpoints.cs` y `WebhookInbox/Api/DomainExceptionHandler.cs`.
-- [ ] `Program.cs` no contiene `weatherforecast` ni `WeatherForecast` y llama a `app.MapInboxEndpoints()`.
-- [ ] Ningún archivo en `WebhookInbox/Api/` tiene `using` de `WebhookInbox.Infrastructure` ni de `Microsoft.EntityFrameworkCore`.
-- [ ] No hay migración nueva en `Infrastructure/Migrations/`.
-- [ ] Con Postgres levantado y migrado, `POST /webhooks/github` con `X-Event-Id: evt-1`, `X-Event-Type: push` y cuerpo `{"a":1}` devuelve `202`, `Location: /inbox/events/evt-1` y `status` `"Received"`.
-- [ ] La columna `payload` de esa fila en `inbox_events` es exactamente el cuerpo enviado.
-- [ ] Repetir la misma petición devuelve `200` con el mismo `id` y no crea otra fila.
-- [ ] `POST /webhooks/github` sin `X-Event-Id` devuelve `400` ProblemDetails.
-- [ ] `POST /webhooks/github` sin `X-Event-Type` devuelve `400` ProblemDetails.
-- [ ] `POST /webhooks/{source}` con `source` de 101 caracteres devuelve `400`.
-- [ ] `POST /webhooks/github` con `X-Event-Id` de 201 caracteres devuelve `400`.
-- [ ] `GET /inbox/events/evt-1` devuelve `200` con el DTO.
-- [ ] `GET /inbox/events/no-existe` devuelve `404` ProblemDetails.
-- [ ] `GET /inbox/events?status=received` devuelve solo eventos `Received` con `page` 1 y `pageSize` 20.
-- [ ] `GET /inbox/events?status=foo` y `GET /inbox/events?status=0` devuelven `400`.
-- [ ] `GET /inbox/events?pageSize=101` devuelve `400`.
-- [ ] `POST /inbox/events/evt-1/process` devuelve `200` con `status` `"Processed"` y `attemptCount` 1.
-- [ ] Repetir `POST /inbox/events/evt-1/process` devuelve `409` ProblemDetails.
-- [ ] `POST /inbox/events/no-existe/process` devuelve `404`.
-- [ ] `WebhookInbox.http` contiene ejemplos de los cuatro endpoints.
-- [ ] `CLAUDE.md` documenta la carpeta `Api/` y ya no menciona `/weatherforecast` como endpoint existente.
+- [x] `dotnet build WebhookInbox.slnx` compila sin errores ni warnings nuevos.
+- [x] `dotnet test` sigue pasando todos los tests existentes.
+- [x] Existen `WebhookInbox/Api/InboxEndpoints.cs` y `WebhookInbox/Api/DomainExceptionHandler.cs`.
+- [x] `Program.cs` no contiene `weatherforecast` ni `WeatherForecast` y llama a `app.MapInboxEndpoints()`.
+- [x] Ningún archivo en `WebhookInbox/Api/` tiene `using` de `WebhookInbox.Infrastructure` ni de `Microsoft.EntityFrameworkCore`.
+- [x] No hay migración nueva en `Infrastructure/Migrations/`.
+- [x] Con Postgres levantado y migrado, `POST /webhooks/github` con `X-Event-Id: evt-1`, `X-Event-Type: push` y cuerpo `{"a":1}` devuelve `202`, `Location: /inbox/events/evt-1` y `status` `"Received"`.
+- [x] La columna `payload` de esa fila en `inbox_events` es exactamente el cuerpo enviado.
+- [x] Repetir la misma petición devuelve `200` con el mismo `id` y no crea otra fila.
+- [x] `POST /webhooks/github` sin `X-Event-Id` devuelve `400` ProblemDetails.
+- [x] `POST /webhooks/github` sin `X-Event-Type` devuelve `400` ProblemDetails.
+- [x] `POST /webhooks/{source}` con `source` de 101 caracteres devuelve `400`.
+- [x] `POST /webhooks/github` con `X-Event-Id` de 201 caracteres devuelve `400`.
+- [x] `GET /inbox/events/evt-1` devuelve `200` con el DTO.
+- [x] `GET /inbox/events/no-existe` devuelve `404` ProblemDetails.
+- [x] `GET /inbox/events?status=received` devuelve solo eventos `Received` con `page` 1 y `pageSize` 20.
+- [x] `GET /inbox/events?status=foo` y `GET /inbox/events?status=0` devuelven `400`.
+- [x] `GET /inbox/events?pageSize=101` devuelve `400`.
+- [x] `POST /inbox/events/evt-1/process` devuelve `200` con `status` `"Processed"` y `attemptCount` 1.
+- [x] Repetir `POST /inbox/events/evt-1/process` devuelve `409` ProblemDetails.
+- [x] `POST /inbox/events/no-existe/process` devuelve `404`.
+- [x] `WebhookInbox.http` contiene ejemplos de los cuatro endpoints.
+- [x] `CLAUDE.md` documenta la carpeta `Api/` y ya no menciona `/weatherforecast` como endpoint existente.
 
 ## Decisiones
 
