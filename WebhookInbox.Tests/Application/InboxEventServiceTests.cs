@@ -1,10 +1,10 @@
 using WebhookInbox.Application.Abstractions;
 using WebhookInbox.Application.Dtos;
+using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Application.Services;
+using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Enums;
 using WebhookInbox.Domain.Exceptions;
-using WebhookInbox.Domain.Services;
-using WebhookInbox.Tests.Domain;
 
 namespace WebhookInbox.Tests.Application;
 
@@ -26,7 +26,7 @@ public class InboxEventServiceTests
     {
         var repo = new InMemoryInboxEventRepository();
         var time = new MutableTimeProvider(Start);
-        var service = new InboxEventService(new InboxEventRegistrar(repo, time), repo, processor, time);
+        var service = new InboxEventService(repo, processor, time);
         return (service, repo, time);
     }
 
@@ -38,26 +38,74 @@ public class InboxEventServiceTests
     }
 
     [Fact]
-    public async Task RegisterAsync_NewEventId_ReturnsReceivedDto()
+    public async Task RegisterAsync_NewEventId_ReturnsCreatedAndAddsOnce()
     {
         var (service, repo, _) = Create();
 
-        var dto = await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
+        var result = await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
 
-        Assert.Equal(EventStatus.Received, dto.Status);
-        Assert.Equal("evt_1", dto.EventId);
-        Assert.Equal(Start, dto.ReceivedAt);
+        Assert.True(result.Created);
+        Assert.Equal(EventStatus.Received, result.Event.Status);
+        Assert.Equal("evt_1", result.Event.EventId);
+        Assert.Equal(Start, result.Event.ReceivedAt);
+        Assert.Equal(1, repo.AddCallCount);
         Assert.Single(repo.Events);
     }
 
     [Fact]
-    public async Task RegisterAsync_ExistingEventId_ThrowsDuplicateEventException()
+    public async Task RegisterAsync_ExistingEventId_ReturnsExistingNotCreatedAndDoesNotAdd()
     {
-        var (service, _, _) = Create();
-        await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
+        var (service, repo, _) = Create();
+        var first = await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
 
-        await Assert.ThrowsAsync<DuplicateEventException>(() =>
-            service.RegisterAsync("evt_1", "github", "push", "{}", CancellationToken.None));
+        var second = await service.RegisterAsync("evt_1", "github", "push", "{}", CancellationToken.None);
+
+        Assert.False(second.Created);
+        Assert.Equal(first.Event.Id, second.Event.Id);
+        Assert.Equal("stripe", second.Event.Source);
+        Assert.Equal(1, repo.AddCallCount);
+        Assert.Single(repo.Events);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_EventIdComparisonIsExact()
+    {
+        var (service, repo, _) = Create();
+        await service.RegisterAsync("evt_1", "stripe", "t", "{}", CancellationToken.None);
+
+        var upper = await service.RegisterAsync("EVT_1", "stripe", "t", "{}", CancellationToken.None);
+        var trailing = await service.RegisterAsync("evt_1 ", "stripe", "t", "{}", CancellationToken.None);
+
+        Assert.True(upper.Created);
+        Assert.True(trailing.Created);
+        Assert.Equal(3, repo.AddCallCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_InvalidArguments_ThrowsAndDoesNotAdd()
+    {
+        var (service, repo, _) = Create();
+
+        await Assert.ThrowsAnyAsync<ArgumentException>(() =>
+            service.RegisterAsync("", "stripe", "t", "{}", CancellationToken.None));
+
+        Assert.Equal(0, repo.AddCallCount);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_DuplicateThrownByAdd_ReturnsExistingNotCreated()
+    {
+        var (service, repo, _) = Create();
+        var winner = InboxEvent.Receive("evt_1", "stripe", "invoice.paid", "{}", Start);
+        repo.ConcurrentWinner = winner;
+
+        var result = await service.RegisterAsync("evt_1", "github", "push", "{}", CancellationToken.None);
+
+        Assert.False(result.Created);
+        Assert.Equal(winner.Id, result.Event.Id);
+        Assert.Equal("stripe", result.Event.Source);
+        Assert.Equal(1, repo.AddCallCount);
+        Assert.Single(repo.Events);
     }
 
     [Fact]

@@ -1,7 +1,7 @@
 using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Enums;
 
-namespace WebhookInbox.Domain.Repositories;
+namespace WebhookInbox.Application.Abstractions;
 
 public interface IInboxEventRepository
 {
