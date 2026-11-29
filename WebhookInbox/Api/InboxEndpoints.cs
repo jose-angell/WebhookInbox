@@ -1,5 +1,4 @@
 using System.Text;
-using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Application.Services;
 using WebhookInbox.Domain.Enums;
 
@@ -43,16 +42,12 @@ public static class InboxEndpoints
             using var reader = new StreamReader(request.Body, Encoding.UTF8);
             var payload = await reader.ReadToEndAsync(ct);
 
-            try
-            {
-                var created = await service.RegisterAsync(eventId, source, eventType, payload, ct);
-                return Results.Accepted($"/inbox/events/{Uri.EscapeDataString(eventId)}", created);
-            }
-            catch (DuplicateEventException)
-            {
-                // Idempotent: senders retry, so a known EventId answers 200 with the existing event.
-                return TypedResults.Ok(await service.GetByEventIdAsync(eventId, ct));
-            }
+            var result = await service.RegisterAsync(eventId, source, eventType, payload, ct);
+
+            // Idempotent: senders retry, so a known EventId answers 200 with the existing event.
+            return result.Created
+                ? Results.Accepted($"/inbox/events/{Uri.EscapeDataString(eventId)}", result.Event)
+                : TypedResults.Ok(result.Event);
         });
 
         var events = app.MapGroup("/inbox/events");

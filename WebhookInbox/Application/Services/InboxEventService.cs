@@ -1,24 +1,44 @@
-using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Application.Abstractions;
 using WebhookInbox.Application.Dtos;
+using WebhookInbox.Application.Exceptions;
+using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Enums;
-using WebhookInbox.Domain.Services;
 
 namespace WebhookInbox.Application.Services;
 
 public sealed class InboxEventService(
-    InboxEventRegistrar registrar,
     IInboxEventRepository repository,
     IInboxEventProcessor processor,
     TimeProvider timeProvider)
 {
     private const int MaxPageSize = 100;
 
-    public async Task<InboxEventDto> RegisterAsync(string eventId, string source, string eventType,
-                                                   string payload, CancellationToken ct)
+    public async Task<RegisterResult> RegisterAsync(string eventId, string source, string eventType,
+                                                    string payload, CancellationToken ct)
     {
-        var inboxEvent = await registrar.RegisterAsync(eventId, source, eventType, payload, ct);
-        return InboxEventDto.From(inboxEvent);
+        var inboxEvent = InboxEvent.Receive(eventId, source, eventType, payload, timeProvider.GetUtcNow());
+
+        if (await repository.ExistsAsync(eventId, ct))
+            return new RegisterResult(await LoadExistingAsync(eventId, ct), Created: false);
+
+        try
+        {
+            await repository.AddAsync(inboxEvent, ct);
+        }
+        catch (DuplicateEventException)
+        {
+            // Lost a race with a concurrent request for the same EventId: the row is already committed.
+            return new RegisterResult(await LoadExistingAsync(eventId, ct), Created: false);
+        }
+
+        return new RegisterResult(InboxEventDto.From(inboxEvent), Created: true);
+    }
+
+    private async Task<InboxEventDto> LoadExistingAsync(string eventId, CancellationToken ct)
+    {
+        var existing = await repository.GetByEventIdAsync(eventId, ct)
+                       ?? throw new EventNotFoundException(eventId);
+        return InboxEventDto.From(existing);
     }
 
     public async Task<InboxEventDto> ProcessAsync(string eventId, CancellationToken ct)
