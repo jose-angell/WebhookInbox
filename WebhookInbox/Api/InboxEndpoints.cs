@@ -1,5 +1,7 @@
+using System.Text;
 using WebhookInbox.Application.Services;
 using WebhookInbox.Domain.Enums;
+using WebhookInbox.Domain.Exceptions;
 
 namespace WebhookInbox.Api;
 
@@ -15,6 +17,44 @@ public static class InboxEndpoints
 
     public static IEndpointRouteBuilder MapInboxEndpoints(this IEndpointRouteBuilder app)
     {
+        var webhooks = app.MapGroup("/webhooks");
+
+        webhooks.MapPost("/{source}", async (
+            string source,
+            HttpRequest request,
+            InboxEventService service,
+            CancellationToken ct) =>
+        {
+            var eventId = request.Headers[EventIdHeader].ToString();
+            var eventType = request.Headers[EventTypeHeader].ToString();
+
+            if (string.IsNullOrWhiteSpace(eventId))
+                return ValidationProblem($"Header '{EventIdHeader}' is required.");
+            if (string.IsNullOrWhiteSpace(eventType))
+                return ValidationProblem($"Header '{EventTypeHeader}' is required.");
+            if (source.Length > MaxSourceLength)
+                return ValidationProblem($"'source' must be at most {MaxSourceLength} characters.");
+            if (eventId.Length > MaxEventIdLength)
+                return ValidationProblem($"Header '{EventIdHeader}' must be at most {MaxEventIdLength} characters.");
+            if (eventType.Length > MaxEventTypeLength)
+                return ValidationProblem($"Header '{EventTypeHeader}' must be at most {MaxEventTypeLength} characters.");
+
+            // Raw body, stored exactly as received.
+            using var reader = new StreamReader(request.Body, Encoding.UTF8);
+            var payload = await reader.ReadToEndAsync(ct);
+
+            try
+            {
+                var created = await service.RegisterAsync(eventId, source, eventType, payload, ct);
+                return Results.Accepted($"/inbox/events/{Uri.EscapeDataString(eventId)}", created);
+            }
+            catch (DuplicateEventException)
+            {
+                // Idempotent: senders retry, so a known EventId answers 200 with the existing event.
+                return TypedResults.Ok(await service.GetByEventIdAsync(eventId, ct));
+            }
+        });
+
         var events = app.MapGroup("/inbox/events");
 
         events.MapGet("/", async (
@@ -44,9 +84,19 @@ public static class InboxEndpoints
             return TypedResults.Ok(await service.ListAsync(parsedStatus, page, pageSize, ct));
         });
 
+        // A processor failure is a result (200 with status Failed), not an error.
+        events.MapPost("/{eventId}/process", async (string eventId, InboxEventService service, CancellationToken ct) =>
+            TypedResults.Ok(await service.ProcessAsync(eventId, ct)));
+
         events.MapGet("/{eventId}", async (string eventId, InboxEventService service, CancellationToken ct) =>
             TypedResults.Ok(await service.GetByEventIdAsync(eventId, ct)));
 
         return app;
     }
+
+    private static IResult ValidationProblem(string detail) =>
+        Results.Problem(
+            title: "Invalid request",
+            detail: detail,
+            statusCode: StatusCodes.Status400BadRequest);
 }
