@@ -1,7 +1,7 @@
+using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Application.Abstractions;
 using WebhookInbox.Application.Dtos;
 using WebhookInbox.Domain.Enums;
-using WebhookInbox.Domain.Exceptions;
 using WebhookInbox.Domain.Services;
 
 namespace WebhookInbox.Application.Services;

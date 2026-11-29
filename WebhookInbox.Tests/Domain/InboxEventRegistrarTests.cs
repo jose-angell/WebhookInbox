@@ -1,5 +1,5 @@
+using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Domain.Enums;
-using WebhookInbox.Domain.Exceptions;
 using WebhookInbox.Domain.Services;
 
 namespace WebhookInbox.Tests.Domain;

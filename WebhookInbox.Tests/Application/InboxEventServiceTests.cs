@@ -1,3 +1,4 @@
+using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Application.Abstractions;
 using WebhookInbox.Application.Dtos;
 using WebhookInbox.Application.Services;

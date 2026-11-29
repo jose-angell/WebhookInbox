@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Enums;
-using WebhookInbox.Domain.Exceptions;
 using WebhookInbox.Application.Abstractions;
 
 namespace WebhookInbox.Infrastructure;

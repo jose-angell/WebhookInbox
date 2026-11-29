@@ -1,7 +1,7 @@
 using System.Text;
+using WebhookInbox.Application.Exceptions;
 using WebhookInbox.Application.Services;
 using WebhookInbox.Domain.Enums;
-using WebhookInbox.Domain.Exceptions;
 
 namespace WebhookInbox.Api;
 
