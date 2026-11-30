@@ -44,6 +44,7 @@ public class GlobalExceptionHandlerTests
     {
         { new EventNotFoundException("evt_1"), StatusCodes.Status404NotFound },
         { new InvalidEventTransitionException(EventStatus.Processed, "StartProcessing"), StatusCodes.Status409Conflict },
+        { new ProcessingNotTimedOutException(DateTimeOffset.UnixEpoch, TimeSpan.FromMinutes(5)), StatusCodes.Status409Conflict },
         { new ConcurrencyConflictException("evt_1"), StatusCodes.Status409Conflict },
         { new DuplicateEventException("evt_1"), StatusCodes.Status409Conflict },
         { new ArgumentException("bad argument"), StatusCodes.Status400BadRequest },

@@ -19,6 +19,7 @@ public sealed class GlobalExceptionHandler(
         {
             EventNotFoundException => (StatusCodes.Status404NotFound, "Event not found"),
             InvalidEventTransitionException => (StatusCodes.Status409Conflict, "Invalid event transition"),
+            ProcessingNotTimedOutException => (StatusCodes.Status409Conflict, "Processing not timed out"),
             ConcurrencyConflictException => (StatusCodes.Status409Conflict, "Concurrency conflict"),
             DuplicateEventException => (StatusCodes.Status409Conflict, "Duplicate event"),
             ArgumentException => (StatusCodes.Status400BadRequest, "Invalid request"),
