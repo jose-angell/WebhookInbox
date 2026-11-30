@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using WebhookInbox.Api;
 using WebhookInbox.Application.Abstractions;
+using WebhookInbox.Application.Options;
 using WebhookInbox.Application.Services;
 using WebhookInbox.Infrastructure;
 
@@ -17,6 +18,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IInboxEventRepository, EfInboxEventRepository>();
 builder.Services.AddScoped<IInboxEventProcessor, NoOpInboxEventProcessor>();
+builder.Services.AddOptions<ProcessingRecoveryOptions>()
+    .BindConfiguration(ProcessingRecoveryOptions.SectionName)
+    .Validate(o => o.ProcessingTimeout > TimeSpan.Zero, "Inbox:Recovery:ProcessingTimeout must be greater than zero.")
+    .ValidateOnStart();
 builder.Services.AddScoped<InboxEventService>();
 
 builder.Services.AddProblemDetails();

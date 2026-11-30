@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Options;
 using WebhookInbox.Application.Abstractions;
 using WebhookInbox.Application.Dtos;
 using WebhookInbox.Application.Exceptions;
+using WebhookInbox.Application.Options;
 using WebhookInbox.Application.Services;
 using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Enums;
@@ -16,6 +18,7 @@ public class InboxEventServiceTests
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
     private static readonly DateTimeOffset Start = new(2026, 11, 27, 10, 0, 0, TimeSpan.Zero);
 
     private static (InboxEventService Service, InMemoryInboxEventRepository Repo, MutableTimeProvider Time) Create() =>
@@ -26,7 +29,8 @@ public class InboxEventServiceTests
     {
         var repo = new InMemoryInboxEventRepository();
         var time = new MutableTimeProvider(Start);
-        var service = new InboxEventService(repo, processor, time);
+        var service = new InboxEventService(repo, processor, time,
+            Options.Create(new ProcessingRecoveryOptions { ProcessingTimeout = Timeout }));
         return (service, repo, time);
     }
 
@@ -327,5 +331,76 @@ public class InboxEventServiceTests
             service.ProcessAsync("evt_1", CancellationToken.None));
 
         Assert.Equal(EventStatus.Processing, repo.Events.Single().Status);
+    }
+
+    // RecoverAsync
+
+    [Fact]
+    public async Task RecoverAsync_Missing_ThrowsEventNotFoundException()
+    {
+        var (service, repo, _) = Create();
+
+        var ex = await Assert.ThrowsAsync<EventNotFoundException>(() =>
+            service.RecoverAsync("nope", CancellationToken.None));
+
+        Assert.Equal("nope", ex.EventId);
+        Assert.Equal(0, repo.UpdateCallCount);
+    }
+
+    [Fact]
+    public async Task RecoverAsync_ExpiredProcessing_MovesToFailedAndUpdatesOnce()
+    {
+        var (service, repo, time) = Create();
+        await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
+        repo.Events.Single().StartProcessing(Start);
+        time.Now = Start + Timeout;
+
+        var dto = await service.RecoverAsync("evt_1", CancellationToken.None);
+
+        Assert.Equal(EventStatus.Failed, dto.Status);
+        Assert.Equal("Processing timed out", dto.LastError);
+        Assert.Equal(1, dto.AttemptCount);
+        Assert.Equal(Start, dto.ProcessingStartedAt);
+        Assert.Equal(1, repo.UpdateCallCount);
+    }
+
+    [Fact]
+    public async Task RecoverAsync_NotExpiredProcessing_ThrowsWithoutUpdate()
+    {
+        var (service, repo, time) = Create();
+        await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
+        repo.Events.Single().StartProcessing(Start);
+        time.Now = Start + Timeout - TimeSpan.FromSeconds(1);
+
+        await Assert.ThrowsAsync<ProcessingNotTimedOutException>(() =>
+            service.RecoverAsync("evt_1", CancellationToken.None));
+
+        Assert.Equal(EventStatus.Processing, repo.Events.Single().Status);
+        Assert.Equal(0, repo.UpdateCallCount);
+    }
+
+    [Fact]
+    public async Task RecoverAsync_NotProcessing_ThrowsInvalidTransitionWithoutUpdate()
+    {
+        var (service, repo, _) = Create();
+        await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
+
+        await Assert.ThrowsAsync<InvalidEventTransitionException>(() =>
+            service.RecoverAsync("evt_1", CancellationToken.None));
+
+        Assert.Equal(0, repo.UpdateCallCount);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_SetsProcessingStartedAtFromTimeProvider()
+    {
+        var (service, _, time) = Create();
+        await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
+        var startedAt = Start.AddMinutes(3);
+        time.Now = startedAt;
+
+        var dto = await service.ProcessAsync("evt_1", CancellationToken.None);
+
+        Assert.Equal(startedAt, dto.ProcessingStartedAt);
     }
 }
