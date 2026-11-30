@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Options;
 using WebhookInbox.Application.Abstractions;
 using WebhookInbox.Application.Dtos;
 using WebhookInbox.Application.Exceptions;
+using WebhookInbox.Application.Options;
 using WebhookInbox.Domain.Entities;
 using WebhookInbox.Domain.Enums;
 
@@ -9,7 +11,8 @@ namespace WebhookInbox.Application.Services;
 public sealed class InboxEventService(
     IInboxEventRepository repository,
     IInboxEventProcessor processor,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IOptions<ProcessingRecoveryOptions> recoveryOptions)
 {
     private const int MaxPageSize = 100;
 
@@ -46,7 +49,7 @@ public sealed class InboxEventService(
         var inboxEvent = await repository.GetByEventIdAsync(eventId, ct)
                          ?? throw new EventNotFoundException(eventId);
 
-        inboxEvent.StartProcessing();
+        inboxEvent.StartProcessing(timeProvider.GetUtcNow());
         await repository.UpdateAsync(inboxEvent, ct);
 
         try
@@ -62,6 +65,16 @@ public sealed class InboxEventService(
         }
 
         inboxEvent.MarkProcessed(timeProvider.GetUtcNow());
+        await repository.UpdateAsync(inboxEvent, ct);
+        return InboxEventDto.From(inboxEvent);
+    }
+
+    public async Task<InboxEventDto> RecoverAsync(string eventId, CancellationToken ct)
+    {
+        var inboxEvent = await repository.GetByEventIdAsync(eventId, ct)
+                         ?? throw new EventNotFoundException(eventId);
+
+        inboxEvent.MarkTimedOut(timeProvider.GetUtcNow(), recoveryOptions.Value.ProcessingTimeout);
         await repository.UpdateAsync(inboxEvent, ct);
         return InboxEventDto.From(inboxEvent);
     }

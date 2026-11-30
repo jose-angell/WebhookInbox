@@ -13,7 +13,8 @@ public sealed record InboxEventDto(
     DateTimeOffset ReceivedAt,
     DateTimeOffset? ProcessedAt,
     int AttemptCount,
-    string? LastError)
+    string? LastError,
+    DateTimeOffset? ProcessingStartedAt)
 {
     public static InboxEventDto From(InboxEvent e) => new(
         e.Id,
@@ -25,5 +26,6 @@ public sealed record InboxEventDto(
         e.ReceivedAt,
         e.ProcessedAt,
         e.AttemptCount,
-        e.LastError);
+        e.LastError,
+        e.ProcessingStartedAt);
 }

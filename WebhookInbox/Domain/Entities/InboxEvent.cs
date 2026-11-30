@@ -15,6 +15,7 @@ public sealed class InboxEvent
     public DateTimeOffset? ProcessedAt { get; private set; }
     public int AttemptCount { get; private set; }
     public string? LastError { get; private set; }
+    public DateTimeOffset? ProcessingStartedAt { get; private set; }
 
     private InboxEvent(string eventId, string source, string eventType, string payload, DateTimeOffset receivedAt)
     {
@@ -39,12 +40,13 @@ public sealed class InboxEvent
         return new InboxEvent(eventId, source, eventType, payload, receivedAt);
     }
 
-    public void StartProcessing()
+    public void StartProcessing(DateTimeOffset startedAt)
     {
         if (Status is not (EventStatus.Received or EventStatus.Failed))
             throw new InvalidEventTransitionException(Status, nameof(StartProcessing));
 
         Status = EventStatus.Processing;
+        ProcessingStartedAt = startedAt;
         AttemptCount++;
     }
 
@@ -56,6 +58,19 @@ public sealed class InboxEvent
         Status = EventStatus.Processed;
         ProcessedAt = processedAt;
         LastError = null;
+    }
+
+    public void MarkTimedOut(DateTimeOffset now, TimeSpan timeout)
+    {
+        if (Status != EventStatus.Processing)
+            throw new InvalidEventTransitionException(Status, nameof(MarkTimedOut));
+
+        // A null start (rows created before ProcessingStartedAt existed) counts as timed out.
+        if (ProcessingStartedAt is { } startedAt && now - startedAt < timeout)
+            throw new ProcessingNotTimedOutException(startedAt, timeout);
+
+        Status = EventStatus.Failed;
+        LastError = "Processing timed out";
     }
 
     public void MarkFailed(string error)

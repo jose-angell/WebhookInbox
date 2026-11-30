@@ -83,6 +83,10 @@ public static class InboxEndpoints
         events.MapPost("/{eventId}/process", async (string eventId, InboxEventService service, CancellationToken ct) =>
             TypedResults.Ok(await service.ProcessAsync(eventId, ct)));
 
+        // Moves an event stuck in Processing past the configured timeout to Failed so it can be retried.
+        events.MapPost("/{eventId}/recover", async (string eventId, InboxEventService service, CancellationToken ct) =>
+            TypedResults.Ok(await service.RecoverAsync(eventId, ct)));
+
         events.MapGet("/{eventId}", async (string eventId, InboxEventService service, CancellationToken ct) =>
             TypedResults.Ok(await service.GetByEventIdAsync(eventId, ct)));
 
