@@ -143,7 +143,7 @@ public class InboxEventServiceTests
         foreach (var id in new[] { "evt_1", "evt_3" })
         {
             var e = repo.Events.Single(x => x.EventId == id);
-            e.StartProcessing();
+            e.StartProcessing(time.GetUtcNow());
             e.MarkFailed("boom");
         }
 
@@ -293,9 +293,9 @@ public class InboxEventServiceTests
     public async Task ProcessAsync_AlreadyProcessing_ThrowsInvalidTransitionWithoutCallingProcessor()
     {
         var processor = new FakeInboxEventProcessor();
-        var (service, repo, _) = Create(processor);
+        var (service, repo, time) = Create(processor);
         await service.RegisterAsync("evt_1", "stripe", "invoice.paid", "{}", CancellationToken.None);
-        repo.Events.Single().StartProcessing();
+        repo.Events.Single().StartProcessing(time.GetUtcNow());
 
         await Assert.ThrowsAsync<InvalidEventTransitionException>(() =>
             service.ProcessAsync("evt_1", CancellationToken.None));

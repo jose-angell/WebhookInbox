@@ -46,7 +46,7 @@ public sealed class InboxEventService(
         var inboxEvent = await repository.GetByEventIdAsync(eventId, ct)
                          ?? throw new EventNotFoundException(eventId);
 
-        inboxEvent.StartProcessing();
+        inboxEvent.StartProcessing(timeProvider.GetUtcNow());
         await repository.UpdateAsync(inboxEvent, ct);
 
         try

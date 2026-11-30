@@ -15,6 +15,7 @@ public sealed class InboxEvent
     public DateTimeOffset? ProcessedAt { get; private set; }
     public int AttemptCount { get; private set; }
     public string? LastError { get; private set; }
+    public DateTimeOffset? ProcessingStartedAt { get; private set; }
 
     private InboxEvent(string eventId, string source, string eventType, string payload, DateTimeOffset receivedAt)
     {
@@ -39,12 +40,13 @@ public sealed class InboxEvent
         return new InboxEvent(eventId, source, eventType, payload, receivedAt);
     }
 
-    public void StartProcessing()
+    public void StartProcessing(DateTimeOffset startedAt)
     {
         if (Status is not (EventStatus.Received or EventStatus.Failed))
             throw new InvalidEventTransitionException(Status, nameof(StartProcessing));
 
         Status = EventStatus.Processing;
+        ProcessingStartedAt = startedAt;
         AttemptCount++;
     }
 
