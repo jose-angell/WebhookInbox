@@ -60,6 +60,19 @@ public sealed class InboxEvent
         LastError = null;
     }
 
+    public void MarkTimedOut(DateTimeOffset now, TimeSpan timeout)
+    {
+        if (Status != EventStatus.Processing)
+            throw new InvalidEventTransitionException(Status, nameof(MarkTimedOut));
+
+        // A null start (rows created before ProcessingStartedAt existed) counts as timed out.
+        if (ProcessingStartedAt is { } startedAt && now - startedAt < timeout)
+            throw new ProcessingNotTimedOutException(startedAt, timeout);
+
+        Status = EventStatus.Failed;
+        LastError = "Processing timed out";
+    }
+
     public void MarkFailed(string error)
     {
         ArgumentException.ThrowIfNullOrEmpty(error);

@@ -227,4 +227,89 @@ public class InboxEventTests
     [InlineData("")]
     public void MarkFailed_InvalidError_Throws(string? error) =>
         Assert.ThrowsAny<ArgumentException>(() => Processing().MarkFailed(error!));
+
+    // MarkTimedOut
+
+    private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
+
+    // Rebuilds the pre-migration state: Processing with a null ProcessingStartedAt.
+    private static InboxEvent ProcessingWithoutStart()
+    {
+        var e = Processing();
+        typeof(InboxEvent).GetProperty(nameof(InboxEvent.ProcessingStartedAt))!.SetValue(e, null);
+        return e;
+    }
+
+    [Fact]
+    public void MarkTimedOut_Expired_MovesToFailedKeepingAttemptCount()
+    {
+        var e = Processing();
+
+        e.MarkTimedOut(Now + Timeout + TimeSpan.FromSeconds(1), Timeout);
+
+        Assert.Equal(EventStatus.Failed, e.Status);
+        Assert.Equal("Processing timed out", e.LastError);
+        Assert.Equal(1, e.AttemptCount);
+        Assert.Equal(Now, e.ProcessingStartedAt);
+    }
+
+    [Fact]
+    public void MarkTimedOut_ExactlyAtTimeout_MovesToFailed()
+    {
+        var e = Processing();
+
+        e.MarkTimedOut(Now + Timeout, Timeout);
+
+        Assert.Equal(EventStatus.Failed, e.Status);
+    }
+
+    [Fact]
+    public void MarkTimedOut_NotExpired_Throws()
+    {
+        var e = Processing();
+
+        Assert.Throws<ProcessingNotTimedOutException>(() =>
+            e.MarkTimedOut(Now + Timeout - TimeSpan.FromSeconds(1), Timeout));
+
+        Assert.Equal(EventStatus.Processing, e.Status);
+        Assert.Null(e.LastError);
+    }
+
+    [Fact]
+    public void MarkTimedOut_NullProcessingStartedAt_MovesToFailed()
+    {
+        var e = ProcessingWithoutStart();
+        Assert.Null(e.ProcessingStartedAt);
+
+        e.MarkTimedOut(Now, Timeout);
+
+        Assert.Equal(EventStatus.Failed, e.Status);
+        Assert.Equal("Processing timed out", e.LastError);
+    }
+
+    [Fact]
+    public void MarkTimedOut_FromReceived_Throws() =>
+        Assert.Throws<InvalidEventTransitionException>(() => NewEvent().MarkTimedOut(Now + Timeout, Timeout));
+
+    [Fact]
+    public void MarkTimedOut_FromProcessed_Throws() =>
+        Assert.Throws<InvalidEventTransitionException>(() => Processed().MarkTimedOut(Now + Timeout, Timeout));
+
+    [Fact]
+    public void MarkTimedOut_FromFailed_Throws() =>
+        Assert.Throws<InvalidEventTransitionException>(() => Failed().MarkTimedOut(Now + Timeout, Timeout));
+
+    [Fact]
+    public void StartProcessing_AfterMarkTimedOut_IsAllowed()
+    {
+        var e = Processing();
+        e.MarkTimedOut(Now + Timeout, Timeout);
+        var retryAt = Now + Timeout + TimeSpan.FromMinutes(1);
+
+        e.StartProcessing(retryAt);
+
+        Assert.Equal(EventStatus.Processing, e.Status);
+        Assert.Equal(2, e.AttemptCount);
+        Assert.Equal(retryAt, e.ProcessingStartedAt);
+    }
 }
