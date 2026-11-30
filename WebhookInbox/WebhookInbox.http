@@ -103,4 +103,20 @@ POST {{WebhookInbox_HostAddress}}/inbox/events/evt-1/process
 ### Unknown event -> 404 ProblemDetails
 POST {{WebhookInbox_HostAddress}}/inbox/events/no-existe/process
 
+### ---------------------------------------------------------------
+### POST /inbox/events/{eventId}/recover: move a stuck Processing event to Failed
+### ---------------------------------------------------------------
+
+### Processing for longer than Inbox:Recovery:ProcessingTimeout (default 5 min) -> 200, status "Failed", lastError "Processing timed out"
+### To get one: UPDATE inbox_events SET status = 1, processing_started_at = now() - interval '10 minutes' WHERE event_id = 'evt-1';
+### After this, POST /inbox/events/evt-1/process retries it.
+POST {{WebhookInbox_HostAddress}}/inbox/events/evt-1/recover
+
+### Processing but timeout not exceeded, or not in Processing (e.g. Processed) -> 409 ProblemDetails
+### To get a non-expired one: UPDATE inbox_events SET status = 1, processing_started_at = now() WHERE event_id = 'evt-1';
+POST {{WebhookInbox_HostAddress}}/inbox/events/evt-1/recover
+
+### Unknown event -> 404 ProblemDetails
+POST {{WebhookInbox_HostAddress}}/inbox/events/no-existe/recover
+
 ###

@@ -1,6 +1,6 @@
 # SPEC 07 — Recuperación de eventos atascados en Processing
 
-> **Estado:** aprobado
+> **Estado:** implementado
 > **Depende de:** SPEC 02, SPEC 03, SPEC 04, SPEC 05, SPEC 06
 > **Fecha:** 2026-11-29
 > **Objetivo:** Permitir pasar a `Failed`, mediante un endpoint manual, un evento que lleva en `Processing` más tiempo que un timeout configurable, para que pueda reintentarse con `/process`.
@@ -121,29 +121,29 @@ Convenciones:
 
 ## Criterios de aceptación
 
-- [ ] `dotnet build WebhookInbox.slnx` compila sin errores ni warnings nuevos.
-- [ ] `dotnet test` pasa todos los tests.
-- [ ] Existe `WebhookInbox/Domain/Exceptions/ProcessingNotTimedOutException.cs` y hereda de `DomainException`.
-- [ ] Existe `WebhookInbox/Application/Options/ProcessingRecoveryOptions.cs`.
-- [ ] Existe exactamente una migración nueva, `AddProcessingStartedAt`, en `Infrastructure/Migrations/`, y solo añade la columna nullable `processing_started_at`.
-- [ ] `EventStatus` sigue teniendo los mismos cuatro valores en el mismo orden.
-- [ ] Ningún archivo de `WebhookInbox/Application/` tiene `using` de `Microsoft.AspNetCore`, `Microsoft.EntityFrameworkCore` ni `WebhookInbox.Infrastructure`.
-- [ ] Un test verifica que `MarkTimedOut` sobre un `Processing` vencido deja `Failed`, `LastError` `"Processing timed out"` y el mismo `AttemptCount`.
-- [ ] Un test verifica que `MarkTimedOut` sobre un `Processing` no vencido lanza `ProcessingNotTimedOutException`.
-- [ ] Un test verifica que `MarkTimedOut` con `ProcessingStartedAt` null recupera el evento.
-- [ ] Un test verifica que `MarkTimedOut` fuera de `Processing` lanza `InvalidEventTransitionException`.
-- [ ] `GlobalExceptionHandlerTests` cubre `ProcessingNotTimedOutException` → `409`.
-- [ ] `appsettings.json` contiene `Inbox:Recovery:ProcessingTimeout` con `"00:05:00"`.
-- [ ] Con `ProcessingTimeout` a `"00:00:00"` la API no arranca (falla `ValidateOnStart`).
-- [ ] Con Postgres levantado, `POST /inbox/events/evt-1/process` devuelve un DTO con `processingStartedAt` no nulo.
-- [ ] Con un evento puesto en `Processing` a mano (`UPDATE inbox_events SET status = 1, processing_started_at = now() - interval '10 minutes'`), `POST /inbox/events/{eventId}/recover` devuelve `200` con `status` `"Failed"` y `lastError` `"Processing timed out"`.
-- [ ] Tras eso, `POST /inbox/events/{eventId}/process` devuelve `200` con `status` `"Processed"` y `attemptCount` incrementado.
-- [ ] Con `processing_started_at = now()` en `Processing`, `/recover` devuelve `409` ProblemDetails.
-- [ ] `/recover` sobre un evento `Processed` devuelve `409`.
-- [ ] `POST /inbox/events/no-existe/recover` devuelve `404`.
-- [ ] Los endpoints existentes devuelven los mismos códigos que en SPEC 05.
-- [ ] `WebhookInbox.http` contiene ejemplos de `/recover`.
-- [ ] `CLAUDE.md` documenta `/recover`, `ProcessingStartedAt`, `ProcessingRecoveryOptions` y la fila nueva del handler.
+- [x] `dotnet build WebhookInbox.slnx` compila sin errores ni warnings nuevos.
+- [x] `dotnet test` pasa todos los tests.
+- [x] Existe `WebhookInbox/Domain/Exceptions/ProcessingNotTimedOutException.cs` y hereda de `DomainException`.
+- [x] Existe `WebhookInbox/Application/Options/ProcessingRecoveryOptions.cs`.
+- [x] Existe exactamente una migración nueva, `AddProcessingStartedAt`, en `Infrastructure/Migrations/`, y solo añade la columna nullable `processing_started_at`.
+- [x] `EventStatus` sigue teniendo los mismos cuatro valores en el mismo orden.
+- [x] Ningún archivo de `WebhookInbox/Application/` tiene `using` de `Microsoft.AspNetCore`, `Microsoft.EntityFrameworkCore` ni `WebhookInbox.Infrastructure`.
+- [x] Un test verifica que `MarkTimedOut` sobre un `Processing` vencido deja `Failed`, `LastError` `"Processing timed out"` y el mismo `AttemptCount`.
+- [x] Un test verifica que `MarkTimedOut` sobre un `Processing` no vencido lanza `ProcessingNotTimedOutException`.
+- [x] Un test verifica que `MarkTimedOut` con `ProcessingStartedAt` null recupera el evento.
+- [x] Un test verifica que `MarkTimedOut` fuera de `Processing` lanza `InvalidEventTransitionException`.
+- [x] `GlobalExceptionHandlerTests` cubre `ProcessingNotTimedOutException` → `409`.
+- [x] `appsettings.json` contiene `Inbox:Recovery:ProcessingTimeout` con `"00:05:00"`.
+- [x] Con `ProcessingTimeout` a `"00:00:00"` la API no arranca (falla `ValidateOnStart`).
+- [x] Con Postgres levantado, `POST /inbox/events/evt-1/process` devuelve un DTO con `processingStartedAt` no nulo.
+- [x] Con un evento puesto en `Processing` a mano (`UPDATE inbox_events SET status = 1, processing_started_at = now() - interval '10 minutes'`), `POST /inbox/events/{eventId}/recover` devuelve `200` con `status` `"Failed"` y `lastError` `"Processing timed out"`.
+- [x] Tras eso, `POST /inbox/events/{eventId}/process` devuelve `200` con `status` `"Processed"` y `attemptCount` incrementado.
+- [x] Con `processing_started_at = now()` en `Processing`, `/recover` devuelve `409` ProblemDetails.
+- [x] `/recover` sobre un evento `Processed` devuelve `409`.
+- [x] `POST /inbox/events/no-existe/recover` devuelve `404`.
+- [x] Los endpoints existentes devuelven los mismos códigos que en SPEC 05.
+- [x] `WebhookInbox.http` contiene ejemplos de `/recover`.
+- [x] `CLAUDE.md` documenta `/recover`, `ProcessingStartedAt`, `ProcessingRecoveryOptions` y la fila nueva del handler.
 
 ## Decisiones
 
